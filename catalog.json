@@ -38,5 +38,9 @@
   {
     "folder": "react-reducer-purity-strictmode-double-invoke",
     "summary": "useReducer의 순수성과 StrictMode에서 reducer와 init의 이중 호출 동작을 확인하고, 불순한 reducer(실패)와 순수 reducer + 이벤트 핸들러 id 생성, useEffect 부수효과 분리 설계를 비교하는 24개 테스트 케이스"
+  },
+  {
+    "folder": "react-html-injection-dangerously-set-inner-html",
+    "summary": "사용자 입력 HTML을 DOM에 넣는 4가지 설계 (텍스트 자식, 원본 주입, 정화, 구조화 데이터)의 XSS 취약점 차이를 jsdom에서 실제 실행하여 비교하는 21개 테스트 (73개 검증)"
   }
 ]
