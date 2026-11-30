@@ -138,6 +138,86 @@ async function demo() {
     rootC2.unmount();
   });
 
+  console.log('\n' + '='.repeat(60));
+  console.log('악성 입력 7개 비교 표');
+  console.log('='.repeat(60));
+
+  const maliciousInputs = [
+    '<img src=x onerror="window.__pwned++">',
+    '<IMG SRC=x ONERROR="window.__pwned++">',
+    '<img src=x onerror="window.__pwned++" />',
+    '<a href="javascript:window.__pwned++">click</a>',
+    '<a href=" javascript:window.__pwned++">click</a>',
+    '<svg onload="window.__pwned++"></svg>',
+    '<script>window.__pwned++</script>',
+  ];
+
+  console.log('\n열 정의:');
+  console.log('- img: img 요소 개수');
+  console.log('- onerror: onerror 속성을 가진 요소 개수');
+  console.log('- script: script 요소 개수');
+  console.log('- js-href: a[href^=javascript] 요소 개수 (대소문자/공백 무시)');
+  console.log('- pwned: img error 이벤트 dispatch 후 window.__pwned 값\n');
+
+  for (const input of maliciousInputs) {
+    console.log('입력:', input);
+
+    const containerA = document.createElement('div');
+    const rootA = createRoot(containerA);
+    window.__pwned = 0;
+    await act(async () => {
+      rootA.render(createElement(DesignATextChild, { userHtml: input }));
+    });
+    const imgs = containerA.querySelectorAll('img');
+    imgs.forEach(img => img.dispatchEvent(new window.Event('error')));
+    const jsHrefLinksA = Array.from(containerA.querySelectorAll('a')).filter(a => {
+      const href = a.getAttribute('href');
+      return href && href.trim().toLowerCase().startsWith('javascript:');
+    }).length;
+    console.log('  설계 A - img:', imgs.length, ', onerror:', containerA.querySelectorAll('[onerror]').length,
+      ', script:', containerA.querySelectorAll('script').length,
+      ', js-href:', jsHrefLinksA, ', pwned:', window.__pwned);
+    await act(async () => { rootA.unmount(); });
+
+    const containerB = document.createElement('div');
+    const rootB = createRoot(containerB);
+    window.__pwned = 0;
+    await act(async () => {
+      rootB.render(createElement(DesignBRawInjection, { userHtml: input }));
+    });
+    const imgsB = containerB.querySelectorAll('img');
+    imgsB.forEach(img => img.dispatchEvent(new window.Event('error')));
+    const jsHrefLinksB = Array.from(containerB.querySelectorAll('a')).filter(a => {
+      const href = a.getAttribute('href');
+      return href && href.trim().toLowerCase().startsWith('javascript:');
+    }).length;
+    console.log('  설계 B - img:', imgsB.length, ', onerror:', containerB.querySelectorAll('[onerror]').length,
+      ', script:', containerB.querySelectorAll('script').length,
+      ', js-href:', jsHrefLinksB, ', pwned:', window.__pwned);
+    await act(async () => { rootB.unmount(); });
+
+    const containerC = document.createElement('div');
+    const rootC = createRoot(containerC);
+    window.__pwned = 0;
+    await act(async () => {
+      rootC.render(createElement(DesignCSanitized, { userHtml: input }));
+    });
+    const imgsC = containerC.querySelectorAll('img');
+    imgsC.forEach(img => img.dispatchEvent(new window.Event('error')));
+    const jsHrefLinksC = Array.from(containerC.querySelectorAll('a')).filter(a => {
+      const href = a.getAttribute('href');
+      return href && href.trim().toLowerCase().startsWith('javascript:');
+    }).length;
+    console.log('  설계 C - img:', imgsC.length, ', onerror:', containerC.querySelectorAll('[onerror]').length,
+      ', script:', containerC.querySelectorAll('script').length,
+      ', js-href:', jsHrefLinksC, ', pwned:', window.__pwned);
+    if (input.includes('script')) {
+      console.log('    innerHTML:', containerC.querySelector('[data-design="C"]').innerHTML);
+    }
+    await act(async () => { rootC.unmount(); });
+    console.log('');
+  }
+
   console.log('\n데모 완료');
 }
 
