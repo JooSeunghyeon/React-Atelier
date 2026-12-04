@@ -49,6 +49,7 @@ function testDebounceCancel() {
   debounced.cancel();
   clock.advance(300);
   assertEqual(calls.length, 0, 'cancel 후 호출 안 됨');
+  assertEqual(clock.pendingCount(), 0, 'cancel 후 대기 타이머 없음');
 }
 
 function testDebounceFlush() {
@@ -66,6 +67,7 @@ function testDebounceFlush() {
   debounced.flush();
   assertEqual(calls.length, 1, 'flush 후 즉시 호출');
   assertDeepEqual(calls, [2], '대기 중 인자로 호출됨');
+  assertEqual(clock.pendingCount(), 0, 'flush 후 대기 타이머 없음');
   clock.advance(300);
   assertEqual(calls.length, 1, 'flush 후 타이머 진행해도 추가 호출 없음');
 }
@@ -96,6 +98,7 @@ function testDebounceCancelThenFlush() {
   debounced.cancel();
   debounced.flush();
   assertEqual(calls.length, 0, 'cancel 후 flush는 아무것도 안 함');
+  assertEqual(clock.pendingCount(), 0, 'cancel 후 flush 뒤에도 대기 타이머 없음');
 }
 
 function testDebouncePending() {
@@ -382,8 +385,8 @@ function testDesignDUnmount() {
     root.unmount();
   });
 
+  assertEqual(clock.pendingCount(), 0, '언마운트 직후 대기 타이머 없음');
   clock.advance(300);
-
   assertEqual(calls.length, 0, '언마운트 시 타이머가 취소되어 호출 안 됨');
 }
 

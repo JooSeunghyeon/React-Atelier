@@ -61,6 +61,10 @@ export function createFakeClock() {
       timers = [];
       nextId = 1;
     },
+
+    pendingCount() {
+      return timers.filter(t => !t.cancelled && t.executeAt > currentTime).length;
+    },
   };
 }
 
