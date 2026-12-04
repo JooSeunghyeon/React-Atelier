@@ -1,0 +1,88 @@
+export function createFakeClock() {
+  let currentTime = 0;
+  const timers = [];
+  let nextId = 1;
+
+  return {
+    setTimeout(callback, ms) {
+      const id = nextId++;
+      timers.push({
+        id,
+        callback,
+        executeAt: currentTime + ms,
+        cancelled: false,
+      });
+      return id;
+    },
+
+    clearTimeout(id) {
+      const timer = timers.find(t => t.id === id);
+      if (timer) {
+        timer.cancelled = true;
+      }
+    },
+
+    advance(ms) {
+      currentTime += ms;
+      const toExecute = timers.filter(t => !t.cancelled && t.executeAt <= currentTime);
+      toExecute.forEach(t => {
+        t.cancelled = true;
+        t.callback();
+      });
+    },
+
+    now() {
+      return currentTime;
+    },
+
+    reset() {
+      currentTime = 0;
+      timers.length = 0;
+      nextId = 1;
+    },
+  };
+}
+
+export function createDebounce(fn, wait, timerFunctions = { setTimeout, clearTimeout }) {
+  let timeoutId = null;
+  let pendingArgs = null;
+
+  function debounced(...args) {
+    pendingArgs = args;
+    if (timeoutId !== null) {
+      timerFunctions.clearTimeout(timeoutId);
+    }
+    timeoutId = timerFunctions.setTimeout(() => {
+      timeoutId = null;
+      const argsToCall = pendingArgs;
+      pendingArgs = null;
+      fn(...argsToCall);
+    }, wait);
+  }
+
+  debounced.cancel = function() {
+    if (timeoutId !== null) {
+      timerFunctions.clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+    pendingArgs = null;
+  };
+
+  debounced.flush = function() {
+    if (timeoutId !== null) {
+      timerFunctions.clearTimeout(timeoutId);
+      timeoutId = null;
+      const argsToCall = pendingArgs;
+      pendingArgs = null;
+      if (argsToCall !== null) {
+        fn(...argsToCall);
+      }
+    }
+  };
+
+  debounced.pending = function() {
+    return timeoutId !== null;
+  };
+
+  return debounced;
+}
