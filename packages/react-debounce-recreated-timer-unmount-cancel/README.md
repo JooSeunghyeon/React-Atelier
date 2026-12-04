@@ -4,7 +4,7 @@
 
 ## 질문
 
-검색 입력에서 `query`와 `category`를 받아 `onSearch(query, category)`를 디바운스로 부를 때, 렌더마다 debounce를 재생성하면 어떤 문제가 생기는가? 빈 deps로 고정하면 stale closure가 발생하는가? 언마운트 시 타이머를 취소하지 않으면 메모리 누수가 생기는가?
+검색 입력에서 `query`와 `category`를 받아 `onSearch(query, category)`를 디바운스로 부를 때, 렌더마다 debounce를 재생성하면 어떤 문제가 생기는가? 빈 deps로 고정하면 stale closure가 발생하는가? 언마운트 시 타이머를 취소하지 않으면 불필요한 요청이나 부수 효과가 발생하는가?
 
 ## 확인한 내용
 
@@ -44,20 +44,83 @@ function createDebounce(fn, wait, timerFunctions) {
 
 ### 가짜 시계
 
+테스트를 결정적으로 만들기 위해 실제 `setTimeout`/`clearTimeout` 대신 가짜 시계를 사용한다.
+
 ```javascript
-function createFakeClock() {
+export function createFakeClock() {
   let currentTime = 0;
-  const timers = [];
+  let timers = [];
+  let nextId = 1;
 
   return {
-    setTimeout(callback, ms) { /* 타이머 등록 */ },
-    clearTimeout(id) { /* 타이머 취소 */ },
-    advance(ms) { /* 시간 진행 및 콜백 실행 */ },
+    setTimeout(callback, ms) {
+      const id = nextId++;
+      timers.push({
+        id,
+        callback,
+        executeAt: currentTime + ms,
+        cancelled: false,
+      });
+      return id;
+    },
+
+    clearTimeout(id) {
+      const timer = timers.find(t => t.id === id);
+      if (timer) {
+        timer.cancelled = true;
+      }
+    },
+
+    advance(ms) {
+      const targetTime = currentTime + ms;
+      currentTime = targetTime;
+      
+      while (true) {
+        const pending = timers.filter(t => !t.cancelled && t.executeAt <= targetTime);
+        if (pending.length === 0) break;
+        
+        pending.sort((a, b) => {
+          if (a.executeAt !== b.executeAt) return a.executeAt - b.executeAt;
+          return a.id - b.id;
+        });
+        
+        const timer = pending[0];
+        const index = timers.indexOf(timer);
+        if (index !== -1) {
+          timers.splice(index, 1);
+        }
+        
+        try {
+          timer.callback();
+        } catch (err) {
+          timers = timers.filter(t => !t.cancelled);
+          throw err;
+        }
+      }
+      
+      timers = timers.filter(t => !t.cancelled);
+    },
+
+    now() {
+      return currentTime;
+    },
+
+    reset() {
+      currentTime = 0;
+      timers = [];
+      nextId = 1;
+    },
   };
 }
 ```
 
-`clock.advance(300)`으로 300ms를 진행하고 대기 중인 타이머를 즉시 실행한다.
+**advance 동작:**
+
+- `clock.advance(300)`으로 300ms를 진행하고 대기 중인 타이머를 즉시 실행한다.
+- 실행 순서는 executeAt(동률이면 id) 순으로 정렬된다.
+- 콜백 안에서 새로 등록된 타이머도 같은 advance 범위 안이면 실행된다.
+- 콜백이 throw하면 해당 타이머를 제거하고 에러를 재전파한다. 다른 타이머는 영향받지 않는다.
+- 실행된 타이머와 취소된 타이머는 배열에서 제거된다.
 
 ### 설계 A: 렌더마다 재생성 (실패 설계)
 
@@ -66,7 +129,10 @@ function createFakeClock() {
 ```javascript
 function useDesignARecreated(onSearch, category, clock) {
   const [query, setQuery] = useState('');
-  const debounced = createDebounce((q) => onSearch(q, category), 300, clock);
+  const debounced = createDebounce((q) => onSearch(q, category), 300, {
+    setTimeout: clock.setTimeout.bind(clock),
+    clearTimeout: clock.clearTimeout.bind(clock),
+  });
 
   const handleChange = (value) => {
     setQuery(value);
@@ -97,7 +163,10 @@ function useDesignARecreated(onSearch, category, clock) {
 function useDesignBStaleClosure(onSearch, category, clock) {
   const [query, setQuery] = useState('');
   const debounced = useMemo(
-    () => createDebounce((q) => onSearch(q, category), 300, clock),
+    () => createDebounce((q) => onSearch(q, category), 300, {
+      setTimeout: clock.setTimeout.bind(clock),
+      clearTimeout: clock.clearTimeout.bind(clock),
+    }),
     []
   );
 
@@ -139,7 +208,10 @@ function useDesignCNoCleanup(onSearch, category, clock) {
     () => createDebounce((q) => {
       const { onSearch, category } = latestRef.current;
       onSearch(q, category);
-    }, 300, clock),
+    }, 300, {
+      setTimeout: clock.setTimeout.bind(clock),
+      clearTimeout: clock.clearTimeout.bind(clock),
+    }),
     []
   );
 
@@ -156,13 +228,13 @@ function useDesignCNoCleanup(onSearch, category, clock) {
 
 **문제점:**
 
-입력 후 대기 중에 컴포넌트를 unmount하면 타이머가 여전히 돌아가서 300ms 후 `onSearch`가 호출된다. unmount된 컴포넌트가 함수를 호출하는 것은 메모리 누수를 일으킬 수 있다.
+입력 후 대기 중에 컴포넌트를 unmount하면 타이머가 여전히 돌아가서 300ms 후 `onSearch`가 호출된다. unmount 후 불필요한 요청이나 부수 효과가 발생할 수 있다.
 
 **실제 실행 결과:**
 
 | 시나리오 | 호출 횟수 | 타이머 취소 |
 |----------|-----------|-------------|
-| 'test' 입력 후 대기 중 unmount | 1회 | ✗ (호출됨) |
+| 'test' 입력 후 대기 중 unmount | 1회 | ✗ (언마운트 후 호출됨) |
 
 ### 설계 D: latest ref + 안정 debounce + cleanup cancel (성공 설계)
 
@@ -181,7 +253,10 @@ function useDesignDLatestRefWithCleanup(onSearch, category, clock) {
     () => createDebounce((q) => {
       const { onSearch, category } = latestRef.current;
       onSearch(q, category);
-    }, 300, clock),
+    }, 300, {
+      setTimeout: clock.setTimeout.bind(clock),
+      clearTimeout: clock.clearTimeout.bind(clock),
+    }),
     []
   );
 
@@ -227,16 +302,16 @@ function useDesignDLatestRefWithCleanup(onSearch, category, clock) {
 `useEffect` 내부에서 `setTimeout`을 사용하고 deps에 `query`, `category`, `onSearch`를 모두 넣는다.
 
 ```javascript
-function useDesignEEffectTimer(onSearch, category) {
+function useDesignEEffectTimer(onSearch, category, clock) {
   const [query, setQuery] = useState('');
 
   useEffect(() => {
     if (!query) return;
-    const id = setTimeout(() => {
+    const id = clock.setTimeout(() => {
       onSearch(query, category);
     }, 300);
-    return () => clearTimeout(id);
-  }, [query, category, onSearch]);
+    return () => clock.clearTimeout(id);
+  }, [query, category, onSearch, clock]);
 
   const handleChange = (value) => {
     setQuery(value);
@@ -254,16 +329,18 @@ function useDesignEEffectTimer(onSearch, category) {
 
 **동작 차이:**
 
-- `query`나 `category`가 변경되면 effect가 재실행되어 타이머가 다시 시작된다.
+- `query`, `category`, `onSearch`가 변경되면 effect가 재실행되어 타이머가 다시 시작된다.
 - 설계 D는 category 변경 시 대기 중인 타이머가 그대로 유지되지만, 설계 E는 타이머가 재시작된다.
+- 부모가 렌더마다 새 `onSearch` 함수(인라인 함수)를 넘기면 effect가 재실행되어 타이머가 재시작된다.
 
 **실제 실행 결과:**
 
 | 시나리오 | 호출 횟수 | 호출 내용 |
 |----------|-----------|-----------|
-| a → ab → abc (50ms 간격) | 1회 | abc, books |
-| 입력 중 category 변경 | 1회 | 타이머 재시작됨 |
+| a → ab → abc (100ms 간격) | 1회 | abc, books |
+| 입력 중 category 변경 | 1회 | 변경 시점부터 300ms 후 호출, 최신 category |
 | 입력 후 대기 중 unmount | 0회 | 타이머 취소됨 |
+| 부모 리렌더로 onSearch 재생성 | 1회 | 리렌더 시점부터 300ms 후 호출 |
 
 ## 설계 비교 표
 
@@ -291,7 +368,7 @@ function useDesignEEffectTimer(onSearch, category) {
 
 | 설계 | 호출 횟수 | 타이머 취소 |
 |------|-----------|-------------|
-| C | 1 | ✗ |
+| C | 1 | ✗ (언마운트 후 호출됨) |
 | D | 0 | ✓ |
 | E | 0 | ✓ |
 
@@ -329,7 +406,7 @@ development 빌드에서 StrictMode는 effect를 2회 실행한다 (mount → cl
 
 ### 디바운스 함수가 throw
 
-디바운스된 함수가 throw하면 에러가 전파되고, 이후 호출은 정상 동작한다. 가짜 시계의 콜백 실행 중에 에러가 발생해도 다음 타이머는 영향받지 않는다.
+디바운스된 함수가 throw하면 에러가 전파되고, 이후 호출은 정상 동작한다. 가짜 시계의 advance에서 콜백이 throw하면 해당 타이머만 제거하고 에러를 재전파한다. 다른 타이머는 영향받지 않는다.
 
 ## 헷갈리는 점
 
@@ -351,9 +428,9 @@ React의 exhaustive-deps 규칙에 따르면 effect 내부에서 사용하는 �
 |------|-----------|------|------|
 | A | 사용 금지 | - | 디바운스 무력화 |
 | B | 사용 금지 | - | stale closure |
-| C | 사용 금지 | - | 메모리 누수 |
+| C | 사용 금지 | - | 언마운트 후 불필요한 호출 |
 | D | 커스텀 훅으로 추출 | flush 지원, 세밀한 제어 | 코드 복잡 |
-| E | 간단한 케이스 | 코드 간결 | flush 미지원 |
+| E | 간단한 케이스 | 코드 간결 | flush 미지원, deps 재시작 |
 
 **권장 순서:**
 
@@ -367,7 +444,7 @@ React의 exhaustive-deps 규칙에 따르면 effect 내부에서 사용하는 �
 # 의존성 설치
 npm ci
 
-# 테스트 실행 (23개 테스트, 39개 검증)
+# 테스트 실행 (24개 테스트, 49개 검증)
 npm test
 
 # 데모 실행
@@ -382,7 +459,7 @@ npm run demo
 ALL_CHECKS_PASSED
 ```
 
-23개 테스트 함수에서 39개 검증 (PASS 줄 수)을 수행한다.
+24개 테스트 함수에서 49개 검증 (PASS 줄 수)을 수행한다.
 
 ## 데모 출력 예시
 
@@ -444,7 +521,6 @@ cancel 후 flush 호출 횟수: 0 (대기 없으므로 0)
 - 테스트는 jsdom 환경에서 실행되며 실제 브라우저와 차이가 있을 수 있다.
 - React 19.3.1과 jsdom 25.0.1 버전에서 확인한 동작이며, 다른 버전에서는 결과가 다를 수 있다.
 - 가짜 시계는 `setTimeout`과 `clearTimeout`만 대체하고 `Date.now()`나 `performance.now()`는 대체하지 않는다.
-- 설계 E는 실제 `setTimeout`을 사용하므로 테스트에서 비동기 대기가 필요하다.
 
 ## 실행 환경
 
@@ -460,5 +536,5 @@ cancel 후 flush 호출 횟수: 0 (대기 없으므로 0)
 - `src/debounce.js`: 가짜 시계와 debounce 함수 구현
 - `src/debounce-components.js`: 5가지 설계의 커스텀 훅 정의
 - `src/test-helpers.js`: jsdom 설정, assert 함수
-- `src/debounce.test.js`: 23개 테스트 케이스
+- `src/debounce.test.js`: 24개 테스트 케이스
 - `src/demo.js`: 주요 시나리오 로그 출력

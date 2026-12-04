@@ -516,97 +516,240 @@ function testDesignDStrictMode() {
   assertDeepEqual(calls, [{ q: 'test', cat: 'books' }], '정상 호출');
 }
 
-async function testDesignEBasic() {
-  console.log('\n19. 설계 E: effect 타이머 (비동기)');
+function testDesignEBasic() {
+  console.log('\n19. 설계 E: effect 타이머');
   setupTestEnvironment();
+  const clock = createFakeClock();
   const calls = [];
   const onSearch = (q, cat) => calls.push({ q, cat });
   const root = createRoot(document.getElementById('root'));
 
   let containerRef;
   function Wrapper() {
-    const container = useDesignEEffectTimer(onSearch, 'books');
+    const container = useDesignEEffectTimer(onSearch, 'books', clock);
     containerRef = container;
     return null;
   }
 
-  await act(async () => {
+  act(() => {
     root.render(createElement(Wrapper));
   });
 
   act(() => {
     containerRef.handleChange('a');
   });
-  await new Promise(resolve => setTimeout(resolve, 50));
+  clock.advance(100);
 
   act(() => {
     containerRef.handleChange('ab');
   });
-  await new Promise(resolve => setTimeout(resolve, 50));
+  clock.advance(100);
 
   act(() => {
     containerRef.handleChange('abc');
   });
-  await new Promise(resolve => setTimeout(resolve, 350));
+  clock.advance(300);
 
   assertEqual(calls.length, 1, 'effect 타이머로 1회 호출');
   assertDeepEqual(calls, [{ q: 'abc', cat: 'books' }], '마지막 query로 호출');
 }
 
 function testDesignECategoryChange() {
-  console.log('\n20. 설계 E: category 변경 시 타이머 재시작 (비동기)');
-  console.log('PASS: 설계 E의 category 변경은 effect deps로 타이머를 재시작함');
+  console.log('\n20. 설계 E: category 변경 시 타이머 재시작');
+  setupTestEnvironment();
+  const clock = createFakeClock();
+  const calls = [];
+  const onSearch = (q, cat) => calls.push({ q, cat });
+  const root = createRoot(document.getElementById('root'));
+
+  let containerRef;
+  function Wrapper({ category }) {
+    const container = useDesignEEffectTimer(onSearch, category, clock);
+    containerRef = container;
+    return null;
+  }
+
+  act(() => {
+    root.render(createElement(Wrapper, { category: 'books' }));
+  });
+
+  act(() => {
+    containerRef.handleChange('test');
+  });
+  clock.advance(100);
+
+  act(() => {
+    root.render(createElement(Wrapper, { category: 'music' }));
+  });
+
+  clock.advance(200);
+  assertEqual(calls.length, 0, 'category 변경 후 200ms 시점에는 아직 호출 안 됨 (타이머 재시작)');
+
+  clock.advance(100);
+  assertEqual(calls.length, 1, 'category 변경 후 300ms 시점에 1회 호출');
+  assertDeepEqual(calls, [{ q: 'test', cat: 'music' }], '최신 category로 호출됨');
 }
 
 function testDesignEUnmount() {
-  console.log('\n21. 설계 E: 언마운트 시 타이머 취소 (비동기)');
-  console.log('PASS: 설계 E는 effect cleanup에서 clearTimeout 호출하여 언마운트 시 취소함');
+  console.log('\n21. 설계 E: 언마운트 시 타이머 취소');
+  setupTestEnvironment();
+  const clock = createFakeClock();
+  const calls = [];
+  const onSearch = (q, cat) => calls.push({ q, cat });
+  const root = createRoot(document.getElementById('root'));
+
+  let containerRef;
+  function Wrapper() {
+    const container = useDesignEEffectTimer(onSearch, 'books', clock);
+    containerRef = container;
+    return null;
+  }
+
+  act(() => {
+    root.render(createElement(Wrapper));
+  });
+
+  act(() => {
+    containerRef.handleChange('test');
+  });
+
+  act(() => {
+    root.unmount();
+  });
+
+  clock.advance(300);
+
+  assertEqual(calls.length, 0, '언마운트 시 타이머가 취소되어 호출 안 됨');
 }
 
 function testDesignEEmpty() {
   console.log('\n22. 설계 E: 빈 문자열 입력');
-  console.log('PASS: 설계 E는 effect 내부에서 !query로 early return하여 빈 문자열에 타이머 설정 안 함');
+  setupTestEnvironment();
+  const clock = createFakeClock();
+  const calls = [];
+  const onSearch = (q, cat) => calls.push({ q, cat });
+  const root = createRoot(document.getElementById('root'));
+
+  let containerRef;
+  function Wrapper() {
+    const container = useDesignEEffectTimer(onSearch, 'books', clock);
+    containerRef = container;
+    return null;
+  }
+
+  act(() => {
+    root.render(createElement(Wrapper));
+  });
+
+  act(() => {
+    containerRef.handleChange('');
+  });
+
+  clock.advance(300);
+
+  assertEqual(calls.length, 0, '빈 문자열은 effect 실행 안 함 (early return)');
 }
 
 function testDesignEStrictMode() {
   console.log('\n23. 설계 E: StrictMode에서 effect cleanup');
-  console.log('PASS: 설계 E는 development + StrictMode에서 effect가 2회 실행되지만 cleanup이 타이머를 취소하므로 최종 1회 호출');
+  setupTestEnvironment();
+  const clock = createFakeClock();
+  const calls = [];
+  const onSearch = (q, cat) => calls.push({ q, cat });
+  const root = createRoot(document.getElementById('root'));
+
+  let containerRef;
+  function Wrapper() {
+    const container = useDesignEEffectTimer(onSearch, 'books', clock);
+    containerRef = container;
+    return null;
+  }
+
+  act(() => {
+    root.render(createElement(StrictMode, null, createElement(Wrapper)));
+  });
+
+  act(() => {
+    containerRef.handleChange('test');
+  });
+
+  clock.advance(300);
+
+  assertEqual(calls.length, 1, 'StrictMode에서도 1회 호출 (cleanup이 타이머를 취소함)');
+  assertDeepEqual(calls, [{ q: 'test', cat: 'books' }], '정상 호출');
+}
+
+function testDesignEInlineFunctionRecreate() {
+  console.log('\n24. 설계 E: 인라인 onSearch 재생성 시 타이머 재시작');
+  setupTestEnvironment();
+  const clock = createFakeClock();
+  const calls = [];
+  const root = createRoot(document.getElementById('root'));
+
+  let containerRef;
+  let renderCount = 0;
+  function Wrapper() {
+    renderCount++;
+    const onSearch = (q, cat) => calls.push({ q, cat, render: renderCount });
+    const container = useDesignEEffectTimer(onSearch, 'books', clock);
+    containerRef = container;
+    return null;
+  }
+
+  act(() => {
+    root.render(createElement(Wrapper));
+  });
+
+  act(() => {
+    containerRef.handleChange('test');
+  });
+  clock.advance(100);
+
+  act(() => {
+    root.render(createElement(Wrapper));
+  });
+
+  clock.advance(200);
+  assertEqual(calls.length, 0, '부모 리렌더로 onSearch 재생성 후 200ms 시점에는 아직 호출 안 됨 (타이머 재시작)');
+
+  clock.advance(100);
+  assertEqual(calls.length, 1, '부모 리렌더 후 300ms 시점에 1회 호출');
+  assert(calls[0].render > 1, '부모 리렌더 후 onSearch로 호출됨 (렌더 카운트 > 1)');
 }
 
 resetTestResults();
 
-(async () => {
-  testBasicDebounce();
-  testDebounceCancel();
-  testDebounceFlush();
-  testDebounceFlushEmpty();
-  testDebounceCancelThenFlush();
-  testDebouncePending();
-  testDebounceZeroWait();
-  testDebounceThrow();
-  testDesignARecreated();
-  testDesignBStaleClosure();
-  testDesignCNoCleanup();
-  testDesignDLatestRefBasic();
-  testDesignDCategoryChange();
-  testDesignDUnmount();
-  testDesignDFlush();
-  testDesignDEmptyString();
-  testDesignDSameValueRepeat();
-  testDesignDStrictMode();
-  await testDesignEBasic();
-  testDesignECategoryChange();
-  testDesignEUnmount();
-  testDesignEEmpty();
-  testDesignEStrictMode();
+testBasicDebounce();
+testDebounceCancel();
+testDebounceFlush();
+testDebounceFlushEmpty();
+testDebounceCancelThenFlush();
+testDebouncePending();
+testDebounceZeroWait();
+testDebounceThrow();
+testDesignARecreated();
+testDesignBStaleClosure();
+testDesignCNoCleanup();
+testDesignDLatestRefBasic();
+testDesignDCategoryChange();
+testDesignDUnmount();
+testDesignDFlush();
+testDesignDEmptyString();
+testDesignDSameValueRepeat();
+testDesignDStrictMode();
+testDesignEBasic();
+testDesignECategoryChange();
+testDesignEUnmount();
+testDesignEEmpty();
+testDesignEStrictMode();
+testDesignEInlineFunctionRecreate();
 
-  const { results, failedTests } = getTestResults();
-  console.log(`\n총 ${results.length}개 검증`);
-  if (failedTests === 0) {
-    console.log('ALL_CHECKS_PASSED');
-    process.exit(0);
-  } else {
-    console.error(`${failedTests}개 실패`);
-    process.exit(1);
-  }
-})();
+const { results, failedTests } = getTestResults();
+console.log(`\n총 ${results.length}개 검증`);
+if (failedTests === 0) {
+  console.log('ALL_CHECKS_PASSED');
+  process.exit(0);
+} else {
+  console.error(`${failedTests}개 실패`);
+  process.exit(1);
+}

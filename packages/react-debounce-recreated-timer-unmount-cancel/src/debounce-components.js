@@ -106,16 +106,16 @@ export function useDesignDLatestRefWithCleanup(onSearch, category, clock) {
   return { query, handleChange, handleSubmit, debounced };
 }
 
-export function useDesignEEffectTimer(onSearch, category) {
+export function useDesignEEffectTimer(onSearch, category, clock) {
   const [query, setQuery] = useState('');
 
   useEffect(() => {
     if (!query) return;
-    const id = setTimeout(() => {
+    const id = clock.setTimeout(() => {
       onSearch(query, category);
     }, 300);
-    return () => clearTimeout(id);
-  }, [query, category, onSearch]);
+    return () => clock.clearTimeout(id);
+  }, [query, category, onSearch, clock]);
 
   const handleChange = (value) => {
     setQuery(value);

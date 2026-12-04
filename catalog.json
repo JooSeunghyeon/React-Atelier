@@ -45,6 +45,6 @@
   },
   {
     "folder": "react-debounce-recreated-timer-unmount-cancel",
-    "summary": "검색 입력 디바운스에서 렌더마다 재생성·stale closure·언마운트 정리 누락 등 실패 설계 3개와 latest ref+cleanup, effect 타이머 성공 설계 2개를 가짜 시계로 비교하는 23개 테스트 (39개 검증)"
+    "summary": "검색 입력 디바운스에서 렌더마다 재생성·stale closure·언마운트 정리 누락 등 실패 설계 3개와 latest ref+cleanup, effect 타이머 성공 설계 2개를 가짜 시계로 비교하는 24개 테스트 (49개 검증)"
   }
 ]

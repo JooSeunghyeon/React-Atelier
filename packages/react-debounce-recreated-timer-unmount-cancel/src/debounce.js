@@ -1,6 +1,6 @@
 export function createFakeClock() {
   let currentTime = 0;
-  const timers = [];
+  let timers = [];
   let nextId = 1;
 
   return {
@@ -23,12 +23,33 @@ export function createFakeClock() {
     },
 
     advance(ms) {
-      currentTime += ms;
-      const toExecute = timers.filter(t => !t.cancelled && t.executeAt <= currentTime);
-      toExecute.forEach(t => {
-        t.cancelled = true;
-        t.callback();
-      });
+      const targetTime = currentTime + ms;
+      currentTime = targetTime;
+      
+      while (true) {
+        const pending = timers.filter(t => !t.cancelled && t.executeAt <= targetTime);
+        if (pending.length === 0) break;
+        
+        pending.sort((a, b) => {
+          if (a.executeAt !== b.executeAt) return a.executeAt - b.executeAt;
+          return a.id - b.id;
+        });
+        
+        const timer = pending[0];
+        const index = timers.indexOf(timer);
+        if (index !== -1) {
+          timers.splice(index, 1);
+        }
+        
+        try {
+          timer.callback();
+        } catch (err) {
+          timers = timers.filter(t => !t.cancelled);
+          throw err;
+        }
+      }
+      
+      timers = timers.filter(t => !t.cancelled);
     },
 
     now() {
@@ -37,7 +58,7 @@ export function createFakeClock() {
 
     reset() {
       currentTime = 0;
-      timers.length = 0;
+      timers = [];
       nextId = 1;
     },
   };
