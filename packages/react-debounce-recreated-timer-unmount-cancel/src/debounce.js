@@ -77,6 +77,7 @@ export function createDebounce(fn, wait, timerFunctions = { setTimeout, clearTim
       timeoutId = null;
       const argsToCall = pendingArgs;
       pendingArgs = null;
+      if (argsToCall === null) return;
       fn(...argsToCall);
     }, wait);
   }

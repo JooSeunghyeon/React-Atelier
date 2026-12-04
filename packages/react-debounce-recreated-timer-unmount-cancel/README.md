@@ -358,11 +358,13 @@ function useDesignEEffectTimer(onSearch, category, clock) {
 
 ### category 변경 (입력 중 'books' → 'music')
 
-| 설계 | 호출 횟수 | category | 비고 |
-|------|-----------|----------|------|
-| B | 1 | books | stale closure |
-| D | 1 | music | 최신 값 참조 |
-| E | 1 | music | effect 재실행 |
+| 설계 | 200ms 시점 | 300ms 시점 | category | 비고 |
+|------|-----------|-----------|----------|------|
+| B | 1 | 1 | books | stale closure |
+| D | 1 | 1 | music | 최신 값 참조 |
+| E | 0 | 1 | music | 타이머 재시작 |
+
+**설계 E**: category 변경 시 effect deps 재실행으로 타이머가 재시작된다. 변경 시점부터 300ms 후 호출된다.
 
 ### 언마운트 (대기 중 unmount)
 
@@ -378,6 +380,14 @@ function useDesignEEffectTimer(onSearch, category, clock) {
 
 - 즉시 호출: 1회
 - 타이머 진행 후 추가 호출: 0회
+
+### 부모 인라인 onSearch 재렌더 (설계 E)
+
+부모가 렌더마다 새 `onSearch` 인라인 함수를 넘기면:
+
+- 200ms 시점: 0회 (타이머 재시작)
+- 300ms 시점: 1회
+- 마지막 렌더의 onSearch로 호출됨
 
 ## 경계 케이스
 
@@ -475,14 +485,16 @@ ALL_CHECKS_PASSED
 | B | 1 | q="abc", cat="books" |
 | C | 1 | q="abc", cat="books" |
 | D | 1 | q="abc", cat="books" |
+| E | 1 | q="abc", cat="books" |
 
 ## 시나리오: category 변경
 입력 중 category를 "books" → "music"으로 변경
 
-| 설계 | 호출 횟수 | category |
-|------|-----------|----------|
-| B | 1 | books |
-| D | 1 | music |
+| 설계 | 200ms 시점 | 300ms 시점 | category | 비고 |
+|------|-----------|-----------|----------|------|
+| B | 1 | 1 | books |  |
+| D | 1 | 1 | music |  |
+| E | 0 | 1 | music | 타이머 재시작 |
 
 ## 시나리오: 언마운트
 입력 후 대기 중 컴포넌트 언마운트
@@ -491,6 +503,7 @@ ALL_CHECKS_PASSED
 |------|-----------|-------------|
 | C | 1 | ✗ |
 | D | 0 | ✓ |
+| E | 0 | ✓ |
 
 ## 시나리오: Enter 제출 (flush)
 설계 D에서 Enter 키로 즉시 제출
@@ -507,10 +520,15 @@ ALL_CHECKS_PASSED
 같은 값 3회 입력 시 호출 횟수: 1
 
 ### wait=0
-wait=0에서 호출 횟수: 0
+advance(0) 전 호출 횟수: 0
+advance(0) 후 호출 횟수: 1, 마지막 인자: ab
 
 ### cancel 후 flush
 cancel 후 flush 호출 횟수: 0 (대기 없으므로 0)
+
+### 부모 인라인 onSearch 재렌더 (설계 E)
+200ms 시점: 0회, 300ms 시점: 1회
+렌더 카운트: 3 (타이머 재시작됨)
 
 === 비교 완료 ===
 ```
@@ -524,7 +542,7 @@ cancel 후 flush 호출 횟수: 0 (대기 없으므로 0)
 
 ## 실행 환경
 
-- Node.js: v22.23.5
+- Node.js: v22.23.5 (Node v24.22.1 / npm 11.21.1에서도 49개 검증 모두 통과 확인)
 - npm: 10.9.9
 - react: 19.3.1
 - react-dom: 19.3.1
