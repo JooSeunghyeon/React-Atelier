@@ -46,5 +46,9 @@
   {
     "folder": "react-debounce-recreated-timer-unmount-cancel",
     "summary": "검색 입력 디바운스에서 렌더마다 재생성·stale closure·언마운트 정리 누락 등 실패 설계 3개와 latest ref+cleanup, effect 타이머 성공 설계 2개를 가짜 시계로 비교하는 24개 테스트 (53개 검증)"
+  },
+  {
+    "folder": "react-undo-redo-history-reducer",
+    "summary": "메모 편집기 실행 취소/다시 실행 히스토리에서 future 미삭제·키 입력마다 기록·공유 참조·무제한 길이 등 실패 설계 4개와 group 묶음·reducer 수준 limit·불변 갱신·경계 no-op 성공 설계 1개를 비교하는 37개 테스트 (66개 검증)"
   }
 ]
