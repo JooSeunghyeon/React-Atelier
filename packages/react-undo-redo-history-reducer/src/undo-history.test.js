@@ -1,10 +1,9 @@
-process.env.NODE_ENV = 'development';
+import './test-helpers.js';
 
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import { createElement } from 'react';
 import {
-  setupTestEnvironment,
   resetTestResults,
   getTestResults,
   registerTest,
@@ -30,7 +29,6 @@ import {
 } from './success-components.js';
 import { historyReducer, useHistory } from './history-reducer.js';
 
-setupTestEnvironment();
 resetTestResults();
 
 function test1_failureA_future_not_cleared() {
@@ -274,25 +272,55 @@ function test9_successE_empty_past_undo_no_op() {
   const root = createRoot(container);
   
   resetRenderCounters();
+  let dispatch;
   
   act(() => {
-    root.render(createElement(SimpleHistoryComponent, { initialDoc: { title: 'initial', body: '', tags: [] } }));
+    root.render(createElement(SimpleHistoryComponent, { 
+      initialDoc: { title: 'initial', body: '', tags: [] },
+      exposeDispatch: (d) => { dispatch = d; }
+    }));
   });
   
   const beforeCounters = getRenderCounters();
   
-  const undoBtn = container.querySelector('[data-testid="undo"]');
-  act(() => { undoBtn.click(); });
+  act(() => { dispatch({ type: 'undo' }); });
   
   const afterCounters = getRenderCounters();
   
   const titleAfterUndo = container.querySelector('[data-testid="title"]').textContent;
   assertEqual(titleAfterUndo, 'initial', 'test9: 빈 과거 undo는 상태 유지');
-  assertEqual(afterCounters.componentRenderCount, beforeCounters.componentRenderCount, 'test9: 빈 과거 undo 시 컴포넌트 재호출 없음');
+  assertEqual(afterCounters.componentRenderCount, beforeCounters.componentRenderCount + 1, 'test9: 빈 과거 undo 시 컴포넌트 +1 호출');
   assertEqual(afterCounters.childRenderCount, beforeCounters.childRenderCount, 'test9: 빈 과거 undo 시 자식 재렌더 없음');
   assertEqual(afterCounters.effectExecutionCount, beforeCounters.effectExecutionCount, 'test9: 빈 과거 undo 시 effect 재실행 없음');
   
   console.log(`test9 실측: component ${beforeCounters.componentRenderCount}→${afterCounters.componentRenderCount}, child ${beforeCounters.childRenderCount}→${afterCounters.childRenderCount}, effect ${beforeCounters.effectExecutionCount}→${afterCounters.effectExecutionCount}`);
+  
+  act(() => { root.unmount(); });
+  document.body.removeChild(container);
+}
+
+function test9b_disabled_button_no_handler() {
+  registerTest('test9b_disabled_button_no_handler');
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  
+  let clickCount = 0;
+  const TestComp = () => {
+    return createElement('button', {
+      disabled: true,
+      onClick: () => { clickCount++; }
+    }, 'Test');
+  };
+  
+  act(() => {
+    root.render(createElement(TestComp));
+  });
+  
+  const btn = container.querySelector('button');
+  act(() => { btn.click(); });
+  
+  assertEqual(clickCount, 0, 'test9b: disabled 버튼 click 시 onClick 호출 안 됨');
   
   act(() => { root.unmount(); });
   document.body.removeChild(container);
@@ -305,21 +333,24 @@ function test10_successE_empty_future_redo_no_op() {
   const root = createRoot(container);
   
   resetRenderCounters();
+  let dispatch;
   
   act(() => {
-    root.render(createElement(SimpleHistoryComponent, { initialDoc: { title: 'initial', body: '', tags: [] } }));
+    root.render(createElement(SimpleHistoryComponent, { 
+      initialDoc: { title: 'initial', body: '', tags: [] },
+      exposeDispatch: (d) => { dispatch = d; }
+    }));
   });
   
   const beforeCounters = getRenderCounters();
   
-  const redoBtn = container.querySelector('[data-testid="redo"]');
-  act(() => { redoBtn.click(); });
+  act(() => { dispatch({ type: 'redo' }); });
   
   const afterCounters = getRenderCounters();
   
   const titleAfterRedo = container.querySelector('[data-testid="title"]').textContent;
   assertEqual(titleAfterRedo, 'initial', 'test10: 빈 미래 redo는 상태 유지');
-  assertEqual(afterCounters.componentRenderCount, beforeCounters.componentRenderCount, 'test10: 빈 미래 redo 시 컴포넌트 재호출 없음');
+  assertEqual(afterCounters.componentRenderCount, beforeCounters.componentRenderCount + 1, 'test10: 빈 미래 redo 시 컴포넌트 +1 호출');
   assertEqual(afterCounters.childRenderCount, beforeCounters.childRenderCount, 'test10: 빈 미래 redo 시 자식 재렌더 없음');
   assertEqual(afterCounters.effectExecutionCount, beforeCounters.effectExecutionCount, 'test10: 빈 미래 redo 시 effect 재실행 없음');
   
@@ -853,6 +884,97 @@ function test33_reset_undefined_initial() {
   assertEqual(errorMessage, 'reset action requires initialState', 'test33: 오류 메시지 고정');
 }
 
+function test34_commit_no_op_when_null() {
+  registerTest('test34_commit_no_op_when_null');
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  
+  resetRenderCounters();
+  let dispatch;
+  
+  act(() => {
+    root.render(createElement(SimpleHistoryComponent, { 
+      initialDoc: { title: 'test', body: '', tags: [] },
+      exposeDispatch: (d) => { dispatch = d; }
+    }));
+  });
+  
+  const beforeCounters = getRenderCounters();
+  
+  act(() => { dispatch({ type: 'commit' }); });
+  
+  const afterCounters = getRenderCounters();
+  
+  assertEqual(afterCounters.componentRenderCount, beforeCounters.componentRenderCount + 1, 'test34: commit (lastGroup null) 컴포넌트 +1');
+  assertEqual(afterCounters.childRenderCount, beforeCounters.childRenderCount, 'test34: commit (lastGroup null) 자식 재렌더 없음');
+  assertEqual(afterCounters.effectExecutionCount, beforeCounters.effectExecutionCount, 'test34: commit (lastGroup null) effect 재실행 없음');
+  
+  act(() => { root.unmount(); });
+  document.body.removeChild(container);
+}
+
+function test35_same_value_edit_no_child_effect() {
+  registerTest('test35_same_value_edit_no_child_effect');
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  
+  resetRenderCounters();
+  let dispatch;
+  
+  act(() => {
+    root.render(createElement(SimpleHistoryComponent, { 
+      initialDoc: { title: 'same', body: '', tags: [] },
+      exposeDispatch: (d) => { dispatch = d; }
+    }));
+  });
+  
+  const beforeCounters = getRenderCounters();
+  
+  act(() => { dispatch({ type: 'edit', patch: { title: 'same' } }); });
+  
+  const afterCounters = getRenderCounters();
+  
+  assertEqual(afterCounters.componentRenderCount, beforeCounters.componentRenderCount + 1, 'test35: 같은 값 edit 컴포넌트 +1');
+  assertEqual(afterCounters.childRenderCount, beforeCounters.childRenderCount, 'test35: 같은 값 edit 자식 재렌더 없음');
+  assertEqual(afterCounters.effectExecutionCount, beforeCounters.effectExecutionCount, 'test35: 같은 값 edit effect 재실행 없음');
+  
+  act(() => { root.unmount(); });
+  document.body.removeChild(container);
+}
+
+function test36_boundary_undo_mutation_check() {
+  registerTest('test36_boundary_undo_mutation_check');
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  
+  resetRenderCounters();
+  let dispatch;
+  
+  act(() => {
+    root.render(createElement(SimpleHistoryComponent, { 
+      initialDoc: { title: 'test', body: '', tags: [] },
+      exposeDispatch: (d) => { dispatch = d; }
+    }));
+  });
+  
+  const beforeChildCount = getRenderCounters().childRenderCount;
+  const beforeEffectCount = getRenderCounters().effectExecutionCount;
+  
+  act(() => { dispatch({ type: 'undo' }); });
+  
+  const afterChildCount = getRenderCounters().childRenderCount;
+  const afterEffectCount = getRenderCounters().effectExecutionCount;
+  
+  assertEqual(afterChildCount, beforeChildCount, 'test36: 뮤테이션 체크 - 경계 undo 시 자식 재렌더 없어야 함');
+  assertEqual(afterEffectCount, beforeEffectCount, 'test36: 뮤테이션 체크 - 경계 undo 시 effect 재실행 없어야 함');
+  
+  act(() => { root.unmount(); });
+  document.body.removeChild(container);
+}
+
 console.log('\n=== Running Tests ===\n');
 
 test1_failureA_future_not_cleared();
@@ -864,6 +986,7 @@ test6_successE_keystroke_grouping();
 test7_successE_immutable_updates();
 test8_successE_history_limit();
 test9_successE_empty_past_undo_no_op();
+test9b_disabled_button_no_handler();
 test10_successE_empty_future_redo_no_op();
 test11_successE_same_value_edit_ignored();
 test12_successE_unknown_action_throws();
@@ -888,6 +1011,9 @@ test30_redo_respects_limit();
 test31_boundary_undo_identity();
 test32_boundary_redo_identity();
 test33_reset_undefined_initial();
+test34_commit_no_op_when_null();
+test35_same_value_edit_no_child_effect();
+test36_boundary_undo_mutation_check();
 
 const { results, failedTests } = getTestResults();
 const passCount = results.filter(r => r.startsWith('PASS')).length;

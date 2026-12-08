@@ -69,6 +69,9 @@ export function historyReducer(state, action) {
     }
     
     case 'commit': {
+      if (state.lastGroup === null) {
+        return state;
+      }
       return {
         ...state,
         lastGroup: null,

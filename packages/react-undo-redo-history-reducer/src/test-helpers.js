@@ -2,7 +2,12 @@ process.env.NODE_ENV = 'development';
 
 import { JSDOM } from 'jsdom';
 
+let setupDone = false;
+
 export function setupTestEnvironment() {
+  if (setupDone) return;
+  setupDone = true;
+  
   const dom = new JSDOM('<!DOCTYPE html><html><body><div id="root"></div></body></html>', {
     url: 'http://localhost',
     pretendToBeVisual: true,
@@ -80,32 +85,22 @@ export function assertDeepEqual(actual, expected, message) {
   }
 }
 
-function getReactProps(element) {
-  for (const key in element) {
-    if (key.startsWith('__reactProps$') || key.startsWith('__reactEventHandlers$')) {
-      return element[key];
-    }
-  }
-  return null;
+export function setInputValue(element, value) {
+  const isTextarea = element.tagName === 'TEXTAREA';
+  const descriptor = Object.getOwnPropertyDescriptor(
+    isTextarea ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype,
+    'value'
+  );
+  descriptor.set.call(element, value);
+  element.dispatchEvent(new window.Event('input', { bubbles: true }));
 }
 
-export function setInputValue(input, value) {
-  const reactProps = getReactProps(input);
-  if (reactProps && reactProps.onChange) {
-    reactProps.onChange({ target: { value } });
-  }
-}
-
-export function setTextareaValue(textarea, value) {
-  const reactProps = getReactProps(textarea);
-  if (reactProps && reactProps.onChange) {
-    reactProps.onChange({ target: { value } });
-  }
+export function setTextareaValue(element, value) {
+  setInputValue(element, value);
 }
 
 export function triggerBlur(element) {
-  const reactProps = getReactProps(element);
-  if (reactProps && reactProps.onBlur) {
-    reactProps.onBlur({});
-  }
+  element.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true }));
 }
+
+setupTestEnvironment();

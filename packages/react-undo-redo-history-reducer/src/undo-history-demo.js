@@ -1,9 +1,9 @@
-process.env.NODE_ENV = 'development';
+import './test-helpers.js';
 
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import { createElement } from 'react';
-import { setupTestEnvironment, setInputValue, setTextareaValue, triggerBlur } from './test-helpers.js';
+import { setInputValue, setTextareaValue, triggerBlur } from './test-helpers.js';
 import {
   FailureANoFutureClear,
   FailureBEveryKeystroke,
@@ -11,8 +11,6 @@ import {
   FailureDUnlimitedHistory,
 } from './failure-designs.js';
 import { MemoEditorWithHistory, SimpleHistoryComponent } from './success-components.js';
-
-setupTestEnvironment();
 
 console.log('=== React 실행 취소/다시 실행 히스토리 reducer 설계 비교 ===\n');
 
@@ -257,19 +255,22 @@ console.log('SimpleHistoryComponent에서 빈 과거 undo 시 컴포넌트 호�
   const root = createRoot(container);
   
   resetRenderCounters();
+  let dispatch;
   
   act(() => {
-    root.render(createElement(SimpleHistoryComponent, { initialDoc: { title: 'initial', body: '', tags: [] } }));
+    root.render(createElement(SimpleHistoryComponent, { 
+      initialDoc: { title: 'initial', body: '', tags: [] },
+      exposeDispatch: (d) => { dispatch = d; }
+    }));
   });
   const beforeCounters = getRenderCounters();
-  const undoBtn = container.querySelector('[data-testid="undo"]');
-  act(() => { undoBtn.click(); });
+  act(() => { dispatch({ type: 'undo' }); });
   const afterCounters = getRenderCounters();
   
   console.log(`컴포넌트 호출: ${beforeCounters.componentRenderCount}→${afterCounters.componentRenderCount}`);
   console.log(`자식 렌더: ${beforeCounters.childRenderCount}→${afterCounters.childRenderCount}`);
   console.log(`effect 실행: ${beforeCounters.effectExecutionCount}→${afterCounters.effectExecutionCount}`);
-  console.log(`(React 19 useReducer: 같은 state 반환 시 컴포넌트 재호출 없음)`);
+  console.log(`(React 19 useReducer: 같은 state 반환 시 컴포넌트 +1 호출, 자식·effect 0)`);
   act(() => { root.unmount(); });
 }
 console.log();

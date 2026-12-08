@@ -86,7 +86,7 @@ export function MemoEditorWithHistory({ initialDoc, limit = 50 }) {
   );
 }
 
-export function SimpleHistoryComponent({ initialDoc }) {
+export function SimpleHistoryComponent({ initialDoc, exposeDispatch }) {
   componentRenderCount++;
   
   const { state, canUndo, canRedo, dispatch, past, future } = useHistory(initialDoc, { limit: 50 });
@@ -94,6 +94,10 @@ export function SimpleHistoryComponent({ initialDoc }) {
   React.useEffect(() => {
     effectExecutions.push(Date.now());
   });
+  
+  if (exposeDispatch) {
+    exposeDispatch(dispatch);
+  }
 
   return React.createElement('div', null,
     React.createElement('input', {
