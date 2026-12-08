@@ -1,4 +1,4 @@
-import { useReducer, useMemo } from 'react';
+import { useReducer } from 'react';
 
 export function historyReducer(state, action) {
   switch (action.type) {
@@ -18,8 +18,14 @@ export function historyReducer(state, action) {
         };
       }
       
+      let newPast = [...state.past, state.present];
+      if (newPast.length > state.limit) {
+        newPast = newPast.slice(newPast.length - state.limit);
+      }
+      
       return {
-        past: [...state.past, state.present],
+        ...state,
+        past: newPast,
         present: newPresent,
         future: [],
         lastGroup: group || null,
@@ -33,6 +39,7 @@ export function historyReducer(state, action) {
       const previous = state.past[state.past.length - 1];
       const newPast = state.past.slice(0, -1);
       return {
+        ...state,
         past: newPast,
         present: previous,
         future: [state.present, ...state.future],
@@ -46,8 +53,15 @@ export function historyReducer(state, action) {
       }
       const next = state.future[0];
       const newFuture = state.future.slice(1);
+      
+      let newPast = [...state.past, state.present];
+      if (newPast.length > state.limit) {
+        newPast = newPast.slice(newPast.length - state.limit);
+      }
+      
       return {
-        past: [...state.past, state.present],
+        ...state,
+        past: newPast,
         present: next,
         future: newFuture,
         lastGroup: null,
@@ -62,7 +76,11 @@ export function historyReducer(state, action) {
     }
     
     case 'reset': {
+      if (action.initialState === undefined) {
+        throw new TypeError('reset action requires initialState');
+      }
       return {
+        ...state,
         past: [],
         present: action.initialState,
         future: [],
@@ -95,25 +113,16 @@ export function useHistory(initialState, options = {}) {
     present: initialState,
     future: [],
     lastGroup: null,
+    limit,
   });
   
-  const limitedState = useMemo(() => {
-    if (state.past.length > limit) {
-      return {
-        ...state,
-        past: state.past.slice(state.past.length - limit),
-      };
-    }
-    return state;
-  }, [state, limit]);
-  
-  const canUndo = limitedState.past.length > 0;
-  const canRedo = limitedState.future.length > 0;
+  const canUndo = state.past.length > 0;
+  const canRedo = state.future.length > 0;
   
   return {
-    state: limitedState.present,
-    past: limitedState.past,
-    future: limitedState.future,
+    state: state.present,
+    past: state.past,
+    future: state.future,
     canUndo,
     canRedo,
     dispatch,

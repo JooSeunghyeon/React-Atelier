@@ -1,5 +1,28 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useHistory } from './history-reducer.js';
+
+let componentRenderCount = 0;
+let childRenderCount = 0;
+const effectExecutions = [];
+
+export function resetRenderCounters() {
+  componentRenderCount = 0;
+  childRenderCount = 0;
+  effectExecutions.length = 0;
+}
+
+export function getRenderCounters() {
+  return {
+    componentRenderCount,
+    childRenderCount,
+    effectExecutionCount: effectExecutions.length,
+  };
+}
+
+function ChildComponent() {
+  childRenderCount++;
+  return React.createElement('div', { 'data-testid': 'child' }, 'child');
+}
 
 export function MemoEditorWithHistory({ initialDoc, limit = 50 }) {
   const { state, canUndo, canRedo, dispatch, past } = useHistory(initialDoc, { limit });
@@ -64,14 +87,13 @@ export function MemoEditorWithHistory({ initialDoc, limit = 50 }) {
 }
 
 export function SimpleHistoryComponent({ initialDoc }) {
+  componentRenderCount++;
+  
   const { state, canUndo, canRedo, dispatch, past, future } = useHistory(initialDoc, { limit: 50 });
-  const [renderCount, setRenderCount] = useState(1);
-  const prevStateRef = React.useRef(state);
 
-  if (prevStateRef.current !== state) {
-    prevStateRef.current = state;
-    setRenderCount(c => c + 1);
-  }
+  React.useEffect(() => {
+    effectExecutions.push(Date.now());
+  });
 
   return React.createElement('div', null,
     React.createElement('input', {
@@ -92,29 +114,10 @@ export function SimpleHistoryComponent({ initialDoc }) {
     React.createElement('div', { 'data-testid': 'title' }, state.title || ''),
     React.createElement('div', { 'data-testid': 'past-length' }, past.length),
     React.createElement('div', { 'data-testid': 'future-length' }, future.length),
-    React.createElement('div', { 'data-testid': 'render-count' }, renderCount)
+    React.createElement(ChildComponent)
   );
 }
 
-export function UnknownActionComponent({ initialDoc }) {
-  const { state, dispatch } = useHistory(initialDoc, { limit: 50 });
-
-  const handleUnknownAction = () => {
-    try {
-      dispatch({ type: 'unknown-action' });
-    } catch (err) {
-      return React.createElement('div', { 'data-testid': 'error' }, err.message);
-    }
-  };
-
-  return React.createElement('div', null,
-    React.createElement('button', {
-      'data-testid': 'unknown-action',
-      onClick: handleUnknownAction
-    }, 'Unknown Action'),
-    React.createElement('div', { 'data-testid': 'title' }, state.title || '')
-  );
-}
 
 export function IgnoringUnknownActionReducer(state, action) {
   switch (action.type) {

@@ -82,7 +82,7 @@ export function assertDeepEqual(actual, expected, message) {
 
 function getReactProps(element) {
   for (const key in element) {
-    if (key.startsWith('__reactProps$')) {
+    if (key.startsWith('__reactProps$') || key.startsWith('__reactEventHandlers$')) {
       return element[key];
     }
   }

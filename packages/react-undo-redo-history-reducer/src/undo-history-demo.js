@@ -3,7 +3,7 @@ process.env.NODE_ENV = 'development';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import { createElement } from 'react';
-import { setupTestEnvironment, setInputValue, setTextareaValue } from './test-helpers.js';
+import { setupTestEnvironment, setInputValue, setTextareaValue, triggerBlur } from './test-helpers.js';
 import {
   FailureANoFutureClear,
   FailureBEveryKeystroke,
@@ -163,10 +163,10 @@ for (const { design, result } of scenario3Results) {
 }
 console.log();
 
-console.log('## 시나리오 4: 500회 편집 후 past 길이');
-console.log('각 설계에서 500회 편집 후 past 길이\n');
+console.log('## 시나리오 4a: 500회 편집 후 past 길이 (group 묶음)');
+console.log('각 설계에서 같은 group으로 500회 편집\n');
 
-const scenario4Results = [];
+const scenario4aResults = [];
 
 {
   const container = document.createElement('div');
@@ -179,7 +179,7 @@ const scenario4Results = [];
     act(() => { setInputValue(input, `title${i}`); });
   }
   const pastLength = container.querySelector('[data-testid="past-length"]').textContent;
-  scenario4Results.push({ design: 'D (무제한)', pastLength });
+  scenario4aResults.push({ design: 'D (무제한)', pastLength });
   act(() => { root.unmount(); });
 }
 
@@ -192,35 +192,84 @@ const scenario4Results = [];
   const input = container.querySelector('[data-testid="title-input"]');
   for (let i = 0; i < 500; i++) {
     act(() => { setInputValue(input, `title${i}`); });
-    act(() => { input.blur(); });
   }
   const pastLength = container.querySelector('[data-testid="past-length"]').textContent;
-  scenario4Results.push({ design: 'E (성공, limit=50)', pastLength });
+  scenario4aResults.push({ design: 'E (성공, group 묶음)', pastLength });
   act(() => { root.unmount(); });
 }
 
 console.log('| 설계 | past 길이 |');
 console.log('|------|-----------|');
-for (const { design, pastLength } of scenario4Results) {
+for (const { design, pastLength } of scenario4aResults) {
   console.log(`| ${design} | ${pastLength} |`);
 }
 console.log();
 
-console.log('## 시나리오 5: 빈 과거 undo 렌더 횟수 (설계 E)');
-console.log('SimpleHistoryComponent에서 빈 과거 undo 시 렌더 횟수\n');
+console.log('## 시나리오 4b: 500회 편집 후 past 길이 (매 편집 commit)');
+console.log('각 설계에서 매 편집마다 commit\n');
+
+const scenario4bResults = [];
 
 {
   const container = document.createElement('div');
   const root = createRoot(container);
   act(() => {
+    root.render(createElement(FailureDUnlimitedHistory, { initialDoc: { title: '', body: '', tags: [] } }));
+  });
+  const input = container.querySelector('input');
+  for (let i = 0; i < 500; i++) {
+    act(() => { setInputValue(input, `title${i}`); });
+  }
+  const pastLength = container.querySelector('[data-testid="past-length"]').textContent;
+  scenario4bResults.push({ design: 'D (무제한)', pastLength });
+  act(() => { root.unmount(); });
+}
+
+{
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  act(() => {
+    root.render(createElement(MemoEditorWithHistory, { initialDoc: { title: '', body: '', tags: [] }, limit: 50 }));
+  });
+  const input = container.querySelector('[data-testid="title-input"]');
+  for (let i = 0; i < 500; i++) {
+    act(() => { setInputValue(input, `title${i}`); });
+    act(() => { triggerBlur(input); });
+  }
+  const pastLength = container.querySelector('[data-testid="past-length"]').textContent;
+  scenario4bResults.push({ design: 'E (성공, limit=50)', pastLength });
+  act(() => { root.unmount(); });
+}
+
+console.log('| 설계 | past 길이 |');
+console.log('|------|-----------|');
+for (const { design, pastLength } of scenario4bResults) {
+  console.log(`| ${design} | ${pastLength} |`);
+}
+console.log();
+
+console.log('## 시나리오 5: 빈 과거 undo 렌더 횟수 (설계 E)');
+console.log('SimpleHistoryComponent에서 빈 과거 undo 시 컴포넌트 호출/자식 렌더/effect 실행 횟수\n');
+
+{
+  const { resetRenderCounters, getRenderCounters } = await import('./success-components.js');
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  
+  resetRenderCounters();
+  
+  act(() => {
     root.render(createElement(SimpleHistoryComponent, { initialDoc: { title: 'initial', body: '', tags: [] } }));
   });
-  const renderCountBefore = parseInt(container.querySelector('[data-testid="render-count"]').textContent);
+  const beforeCounters = getRenderCounters();
   const undoBtn = container.querySelector('[data-testid="undo"]');
   act(() => { undoBtn.click(); });
-  const renderCountAfter = parseInt(container.querySelector('[data-testid="render-count"]').textContent);
-  console.log(`렌더 전: ${renderCountBefore}, 렌더 후: ${renderCountAfter}`);
-  console.log(`(React 19 useReducer: 같은 state 반환 시 컴포넌트 함수를 한 번 더 호출할 수 있음)`);
+  const afterCounters = getRenderCounters();
+  
+  console.log(`컴포넌트 호출: ${beforeCounters.componentRenderCount}→${afterCounters.componentRenderCount}`);
+  console.log(`자식 렌더: ${beforeCounters.childRenderCount}→${afterCounters.childRenderCount}`);
+  console.log(`effect 실행: ${beforeCounters.effectExecutionCount}→${afterCounters.effectExecutionCount}`);
+  console.log(`(React 19 useReducer: 같은 state 반환 시 컴포넌트 재호출 없음)`);
   act(() => { root.unmount(); });
 }
 console.log();
@@ -229,11 +278,11 @@ console.log('## 설계 비교 요약표');
 console.log();
 console.log('| 설계 | future 삭제 | 키 묶음 | 불변 갱신 | 길이 제한 | 경계 no-op |');
 console.log('|------|------------|---------|-----------|-----------|-----------|');
-console.log('| A | ✗ | - | - | - | - |');
-console.log('| B | ✓ | ✗ | - | - | - |');
-console.log('| C | ✓ | - | ✗ | - | - |');
-console.log('| D | ✓ | - | ✓ | ✗ | - |');
-console.log('| E | ✓ | ✓ | ✓ | ✓ | ✓ |');
+console.log('| A | X | - | - | - | - |');
+console.log('| B | O | X | - | - | - |');
+console.log('| C | O | - | X | - | - |');
+console.log('| D | O | - | O | X | - |');
+console.log('| E | O | O | O | O | O |');
 console.log();
 
 console.log('=== 비교 완료 ===');
