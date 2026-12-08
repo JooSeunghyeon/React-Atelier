@@ -1,0 +1,16 @@
+{
+  "name": "react-undo-redo-history-reducer",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node src/undo-history.test.js",
+    "demo": "node src/undo-history-demo.js"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}
