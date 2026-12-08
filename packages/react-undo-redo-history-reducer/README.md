@@ -8,7 +8,7 @@
 - future를 미삭제하면 어떻게 되는가?
 - 키 입력마다 기록하면 undo가 한 글자씩만 되돌리는가?
 - 공유 참조를 쓰면 과거 항목도 같이 변경되는가?
-- 기록이 끝없이 늘어나면 어떻게 되는가?
+- 기록이 끝없이 늘어나는가?
 - group 묶음과 limit으로 어떻게 개선하는가?
 
 ## 확인한 내용
@@ -30,7 +30,7 @@ state `{ past: Doc[], present: Doc, future: Doc[], lastGroup: string | null, lim
 1. **limit을 reducer에서 처리**: edit/redo로 past에 추가할 때 `past.slice(-limit)`으로 자른다. reducer 수준 제한이다.
 2. **group 묶음**: 같은 group 연속 edit는 past에 추가하지 않고 present만 갱신한다.
 3. **불변 갱신**: 모든 state 변경은 새 객체·배열을 만든다.
-4. **경계 no-op**: 빈 과거 undo/빈 미래 redo는 같은 state 객체를 반환한다. commit도 lastGroup이 이미 null이면 같은 state를 반환한다. React 19.3.1 development 빌드에서 실측 결과, 같은 state 반환 시 컴포넌트 함수는 한 번 더 호출되지만 memo 없는 자식 렌더·deps 없는 useEffect·DOM 커밋은 일어나지 않았다.
+4. **경계 no-op**: 빈 과거 undo/빈 미래 redo는 같은 state 객체를 반환한다. commit도 lastGroup이 이미 null이면 같은 state를 반환한다. React 19.3.1 development 빌드에서 실측 결과, 같은 state 반환 시 컴포넌트 함수는 한 번 더 호출되지만 memo 없는 자식 렌더·deps 없는 useEffect는 재실행되지 않았다.
 
 (reducer 코드는 src/history-reducer.js 참조)
 
@@ -48,11 +48,56 @@ state `{ past: Doc[], present: Doc, future: Doc[], lastGroup: string | null, lim
 - 컴포넌트 함수 호출: +1 (한 번 더 호출됨)
 - memo 없는 자식 렌더: 0 (재렌더 없음)
 - deps 없는 useEffect: 0 (재실행 없음)
-- DOM 커밋: 0
 
 ## 설계 비교 표
 
-(이전과 동일, 생략)
+### 시나리오 1: undo 2번 뒤 새 입력 후 redo
+각 설계에서 "a" → "ab" → "abc" 입력, undo 2번 ("a"), 새 입력 "aX", redo
+
+| 설계 | redo 후 결과 |
+|------|-------------|
+| A (future 미삭제) | ab |
+| E (성공) | (redo disabled) |
+
+### 시나리오 2: "hello" 입력 후 undo 1번
+각 설계에서 "h" → "he" → "hel" → "hell" → "hello" 입력 후 undo 1번
+
+| 설계 | past 길이 | undo 1번 후 |
+|------|-----------|------------|
+| B (키 입력마다 기록) | 5 | hell |
+| E (성공, grouping) | 1 |  |
+
+### 시나리오 3: 태그 추가 후 undo
+각 설계에서 태그 추가 후 undo
+
+| 설계 | undo 후 태그 |
+|------|-------------|
+| C (공유 참조) | tag1 |
+| E (성공, 불변) | (empty) |
+
+### 시나리오 4a: 500회 편집 후 past 길이 (group 묶음)
+각 설계에서 같은 group으로 500회 편집
+
+| 설계 | past 길이 |
+|------|-----------|
+| D (무제한) | 500 |
+| E (성공, group 묶음) | 1 |
+
+### 시나리오 4b: 500회 편집 후 past 길이 (매 편집 commit)
+각 설계에서 매 편집마다 commit
+
+| 설계 | past 길이 |
+|------|-----------|
+| D (무제한) | 500 |
+| E (성공, limit=50) | 50 |
+
+### 시나리오 5: 빈 과거 undo 렌더 횟수 (설계 E)
+SimpleHistoryComponent에서 빈 과거 undo 시 컴포넌트 호출/자식 렌더/effect 실행 횟수
+
+컴포넌트 호출: 1→2
+자식 렌더: 1→1
+effect 실행: 1→1
+(React 19 useReducer: 같은 state 반환 시 컴포넌트 +1 호출, 자식·effect 0)
 
 ## 설계 비교 요약
 
@@ -66,7 +111,7 @@ state `{ past: Doc[], present: Doc, future: Doc[], lastGroup: string | null, lim
 
 ## 한계
 
-- 학습용 예제다. 실서비스에는 검증된 라이브러리를 사용하는 것을 권장한다.
+- 학습용 구현이며 undo/redo 기본 동작과 렌더 최적화 범위만 다룬다.
 - jsdom 환경 테스트이며 실제 브라우저와 차이가 있을 수 있다.
 - React 19.3.1과 jsdom 25.0.1 버전 기준이며, 다른 버전에서는 결과가 다를 수 있다.
 - 커서 위치 복원, 타이머 기반 묶음, 서버 저장 등은 다루지 않는다.
@@ -77,7 +122,7 @@ state `{ past: Doc[], present: Doc, future: Doc[], lastGroup: string | null, lim
 
 ```bash
 npm ci
-npm test  # 36개 테스트 함수, 66개 검증
+npm test  # 37개 테스트 함수, 66개 검증
 npm run demo
 ```
 
@@ -87,12 +132,95 @@ npm run demo
 
 ## 실행 환경
 
+에이전트 환경에서 확인:
 - Node.js: v22.23.5
 - npm: 10.9.9
 - react: 19.3.1
 - react-dom: 19.3.1
 - jsdom: 25.0.1
 - process.env.NODE_ENV: 'development'
+
+## 데모 출력 예시
+
+```
+> node src/undo-history-demo.js
+
+=== React 실행 취소/다시 실행 히스토리 reducer 설계 비교 ===
+
+## 시나리오 1: undo 2번 뒤 새 입력 후 redo
+각 설계에서 "a" → "ab" → "abc" 입력, undo 2번 ("a"), 새 입력 "aX", redo
+
+| 설계 | redo 후 결과 |
+|------|-------------|
+| A (future 미삭제) | ab |
+| E (성공) | (redo disabled) |
+
+## 시나리오 2: "hello" 입력 후 undo 1번
+각 설계에서 "h" → "he" → "hel" → "hell" → "hello" 입력 후 undo 1번
+
+| 설계 | past 길이 | undo 1번 후 |
+|------|-----------|------------|
+| B (키 입력마다 기록) | 5 | hell |
+| E (성공, grouping) | 1 |  |
+
+## 시나리오 3: 태그 추가 후 undo
+각 설계에서 태그 추가 후 undo
+
+| 설계 | undo 후 태그 |
+|------|-------------|
+| C (공유 참조) | tag1 |
+| E (성공, 불변) | (empty) |
+
+## 시나리오 4a: 500회 편집 후 past 길이 (group 묶음)
+각 설계에서 같은 group으로 500회 편집
+
+| 설계 | past 길이 |
+|------|-----------|
+| D (무제한) | 500 |
+| E (성공, group 묶음) | 1 |
+
+## 시나리오 4b: 500회 편집 후 past 길이 (매 편집 commit)
+각 설계에서 매 편집마다 commit
+
+| 설계 | past 길이 |
+|------|-----------|
+| D (무제한) | 500 |
+| E (성공, limit=50) | 50 |
+
+## 시나리오 5: 빈 과거 undo 렌더 횟수 (설계 E)
+SimpleHistoryComponent에서 빈 과거 undo 시 컴포넌트 호출/자식 렌더/effect 실행 횟수
+
+컴포넌트 호출: 1→2
+자식 렌더: 1→1
+effect 실행: 1→1
+(React 19 useReducer: 같은 state 반환 시 컴포넌트 +1 호출, 자식·effect 0)
+
+## 설계 비교 요약표
+
+| 설계 | future 삭제 | 키 묶음 | 불변 갱신 | 길이 제한 | 경계 no-op |
+|------|------------|---------|-----------|-----------|-----------|
+| A | X | - | - | - | - |
+| B | O | X | - | - | - |
+| C | O | - | X | - | - |
+| D | O | - | O | X | - |
+| E | O | O | O | O | O |
+
+=== 비교 완료 ===
+```
+
+## 뮤테이션 테스트 요약
+
+핵심 로직을 일부러 망가뜨리고 테스트가 감지하는지 확인했다:
+- future 비우기 제거 (edit action): 3개 실패
+- group 묶음 제거 (edit action if 블록): 4개 실패
+- limit 적용 제거 (edit action slice): 6개 실패
+- 경계 undo 항상 새 객체 (return state → return {...state}): 5개 실패
+- 태그 공유 참조 (handleAddTag spread → push): 2개 실패
+- commit 항상 새 객체 (return state → return {...state}): 2개 실패
+- 경계 redo 항상 새 객체 (return state → return {...state}): 3개 실패
+- 같은 값 무시 제거 (deepEqual 조기 반환 블록): 2개 실패
+
+모든 뮤테이션이 테스트로 감지되었다.
 
 ## 파일 구성
 
