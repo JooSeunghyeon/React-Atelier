@@ -50,5 +50,9 @@
   {
     "folder": "react-undo-redo-history-reducer",
     "summary": "메모 편집기 실행 취소/다시 실행 히스토리에서 future 미삭제·키 입력마다 기록·공유 참조·무제한 길이 등 실패 설계 4개와 group 묶음·reducer 수준 limit·불변 갱신·경계 no-op 성공 설계 1개를 비교하는 37개 테스트 (66개 검증)"
+  },
+  {
+    "folder": "react-persisted-state-localstorage-sync",
+    "summary": "localStorage 영속 상태 훅에서 마운트 덮어쓰기·첫 커밋 깜빡임·손상 JSON·같은 탭 비동기화·용량 초과 등 실패 설계 5개와 store+useSyncExternalStore 성공 설계 1개를 비교하는 41개 테스트 (119개 검증)"
   }
 ]

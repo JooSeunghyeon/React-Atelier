@@ -1,0 +1,16 @@
+{
+  "name": "react-persisted-state-localstorage-sync",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node src/persisted-state.test.js",
+    "demo": "node src/persisted-state-demo.js"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}
