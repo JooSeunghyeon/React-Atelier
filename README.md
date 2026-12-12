@@ -17,3 +17,4 @@
 - [react-html-injection-dangerously-set-inner-html](packages/react-html-injection-dangerously-set-inner-html/README.md): 사용자 입력 HTML을 DOM에 넣는 4가지 설계 (텍스트 자식, 원본 주입, 정화, 구조화 데이터)의 XSS 취약점 차이를 jsdom에서 실제 실행하여 비교하는 21개 테스트 (73개 검증)
 - [react-debounce-recreated-timer-unmount-cancel](packages/react-debounce-recreated-timer-unmount-cancel/README.md): 검색 입력 디바운스에서 렌더마다 재생성·stale closure·언마운트 정리 누락 등 실패 설계 3개와 latest ref+cleanup, effect 타이머 성공 설계 2개를 가짜 시계로 비교하는 24개 테스트 (53개 검증)
 - [react-undo-redo-history-reducer](packages/react-undo-redo-history-reducer/README.md): 메모 편집기 실행 취소/다시 실행 히스토리에서 future 미삭제·키 입력마다 기록·공유 참조·무제한 길이 등 실패 설계 4개와 group 묶음·reducer 수준 limit·불변 갱신·경계 no-op 성공 설계 1개를 비교하는 37개 테스트 (66개 검증)
+- [react-persisted-state-localstorage-sync](packages/react-persisted-state-localstorage-sync/README.md): localStorage 영속 상태 훅에서 마운트 덮어쓰기·첫 커밋 깜빡임·손상 JSON·같은 탭 비동기화·용량 초과 등 실패 설계 5개와 store+useSyncExternalStore 성공 설계 1개를 비교하는 41개 테스트 (119개 검증)
