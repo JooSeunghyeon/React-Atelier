@@ -54,5 +54,9 @@
   {
     "folder": "react-persisted-state-localstorage-sync",
     "summary": "localStorage 영속 상태 훅에서 마운트 덮어쓰기·첫 커밋 깜빡임·손상 JSON·같은 탭 비동기화·용량 초과 등 실패 설계 5개와 store+useSyncExternalStore 성공 설계 1개를 비교하는 41개 테스트 (119개 검증)"
+  },
+  {
+    "folder": "react-url-search-state-history-sync",
+    "summary": "URL 쿼리 검색 상태에서 뒤로 가기 stale·pushState without popstate·쓰기 effect history·파싱 실패 설계 4개(+입력 push 선택)와 store+useSyncExternalStore 성공 설계 1개를 비교하는 42개 테스트 (96개 검증)"
   }
 ]
