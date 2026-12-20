@@ -58,5 +58,9 @@
   {
     "folder": "react-url-search-state-history-sync",
     "summary": "URL 쿼리 검색 상태에서 뒤로 가기 stale·pushState without popstate·쓰기 effect history·파싱 실패 설계 4개(+입력 push 선택)와 store+useSyncExternalStore 성공 설계 1개를 비교하는 42개 테스트 (96개 검증)"
+  },
+  {
+    "folder": "react-drag-drop-zone-state-sync",
+    "summary": "HTML5 Drag & Drop 드롭존에서 boolean 깜빡임·preventDefault 누락·depth 미리셋/음수·무검증 덮어쓰기 실패 설계 4개와 hasFiles·depth 클램프·dropEffect·blur/dragend 리셋·파일 검증 성공 설계 1개를 비교하는 17개 테스트 (77개 검증)"
   }
 ]
