@@ -1,0 +1,16 @@
+{
+  "name": "react-dirty-form-snapshot-sync",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node src/dirty-form-sync.test.js",
+    "demo": "node src/dirty-form-sync-demo.js"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}
