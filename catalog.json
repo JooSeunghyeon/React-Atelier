@@ -62,5 +62,9 @@
   {
     "folder": "react-drag-drop-zone-state-sync",
     "summary": "HTML5 Drag & Drop 드롭존에서 boolean 깜빡임·preventDefault 누락·depth 미리셋/음수·무검증 덮어쓰기 실패 설계 4개와 hasFiles·depth 클램프·dropEffect·blur/dragend 리셋·파일 검증 성공 설계 1개를 비교하는 17개 테스트 (77개 검증)"
+  },
+  {
+    "folder": "react-dirty-form-snapshot-sync",
+    "summary": "폼 dirty 판정·스냅샷 불변성·props/reset 동기화·비동기 저장 경합·beforeunload 정리에서 boolean flag·mutable baseline·prop overwrite·naive JSON 실패 설계 4개와 recordId 재초기화·정규화 equal·submittedSnapshot baseline 성공 설계 1개를 비교하는 18개 테스트 (102개 검증)"
   }
 ]
