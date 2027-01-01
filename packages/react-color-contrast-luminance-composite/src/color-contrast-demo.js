@@ -4,6 +4,7 @@ import {
   chooseForegroundByBrightness,
   chooseForegroundByLuminance,
   createCompositeCachedContrast,
+  evaluateBrightnessPair,
   evaluateLuminanceContrast,
   isReadableByBrightnessDelta,
 } from './color-contrast.js';
