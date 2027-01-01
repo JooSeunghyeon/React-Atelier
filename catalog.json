@@ -70,5 +70,9 @@
   {
     "folder": "react-polling-overlap-visibility-backoff",
     "summary": "폴링 훅에서 setInterval 겹침·순서 역전·hidden 계속 폴링·고정 재시도·언마운트 후 setState 실패 설계 2개와 AbortController·sequence·visibility pause·capped backoff·stop 조건 성공 설계 1개를 가짜 시계로 비교하는 27개 테스트 (82개 검증)"
+  },
+  {
+    "folder": "react-color-contrast-luminance-composite",
+    "summary": "배지/테마 전경 선택과 WCAG 2 대비에서 RGB 평균·평균차 가독 판정 실패 설계와 sRGB 휘도·알파 합성·정규화 캐시 성공 설계를 비교하는 22개 테스트 (143개 검증)"
   }
 ]
